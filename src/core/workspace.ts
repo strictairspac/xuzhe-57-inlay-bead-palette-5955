@@ -1,16 +1,14 @@
 import config from '../../brief.json'
 
 export const meta = config
-export const routes = ['/', '/records', '/workbench', '/handoff'] as const
+export const routes = ['/', '/merge', '/tickets', '/handoff'] as const
 export const roles = [
-  { value: 'operator', label: '录入员' },
+  { value: 'operator', label: '摆珠师傅' },
   { value: 'reviewer', label: '复核员' },
   { value: 'reader', label: '访客' },
 ] as const
 
-export function numberLabel(value: number) {
-  return new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 }).format(value)
-}
+export const workers = ['阿珍', '阿强', '阿敏', '阿涛', '阿玲']
 
 export function rowTime(value: string) {
   return new Intl.DateTimeFormat('zh-CN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))

@@ -1,30 +1,63 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { meta } from '../core/workspace'
-import { evaluate } from '../domain/analysis'
-import { scenarios } from '../domain/controls'
-import { useWorkspace } from '../store'
-import PlotPanel from '../components/PlotPanel.vue'
+import { meta, rowTime } from '../core/workspace'
+import { buildPreview } from '../domain/merge'
+import { useWorkspace, workspace } from '../store'
+import BeadGrid from '../components/BeadGrid.vue'
+import SectionHead from '../components/SectionHead.vue'
 
 const app = useWorkspace()
-const current = computed(() => app.state.runs[0]?.result ?? evaluate(app.state.items, scenarios[0].values))
+const preview = computed(() => buildPreview(app.state.cells, app.state.conflicts, app.state.tickets))
+const openConflicts = computed(() => app.state.conflicts.filter(item => !item.resolvedBy).length)
+const inProgress = computed(() => app.state.tickets.filter(item => item.status === 'inProgress').length)
+const done = computed(() => app.state.tickets.filter(item => item.status === 'done').length)
+const rows = computed(() => Math.max(...app.state.cells.map(cell => cell.row)))
+const audit = computed(() => app.state.audit.slice(0, 6))
 </script>
 
 <template>
   <main>
-    <section class="hero">
-      <div class="hero-copy">
-        <span class="hero-kicker">{{ meta.direction }}</span>
-        <h1>{{ meta.title.split('·').at(-1) }}</h1><p>{{ meta.intro }}</p>
-        <div class="actions"><RouterLink class="app-link" to="/workbench">{{ meta.modules[2] }} →</RouterLink><RouterLink to="/records">{{ meta.modules[1] }}</RouterLink></div>
-      </div>
-      <div class="hero-figure"><PlotPanel :plot="current.plot" /></div>
-    </section>
+    <SectionHead :title="meta.modules[0]" :hint="meta.intro">
+      <AppButton secondary @click="workspace.reset()">重置演示</AppButton>
+    </SectionHead>
+
+    <div class="stat-grid">
+      <div class="stat-card"><b>{{ app.state.tickets.length }}</b><span>已派返工贴</span></div>
+      <div class="stat-card"><b>{{ inProgress }}</b><span>在制（已停机点珠）</span></div>
+      <div class="stat-card"><b>{{ openConflicts }}</b><span>未决红白冲突</span></div>
+      <div class="stat-card"><b>{{ app.state.boxes.length }}/{{ rows }}</b><span>已装盒排数</span></div>
+    </div>
+
     <div class="overview-grid">
-      <section class="panel"><h2>今日工作</h2><p>{{ meta.scenario }}</p><ol class="inline-list"><li v-for="step in meta.playbook.slice(0, 3)" :key="step">{{ step }}</li></ol></section>
-      <section class="panel"><h2>工作区进度</h2><p>{{ app.state.items.length }} 条{{ meta.unit }} · {{ app.state.runs.length }} 份演算 · {{ app.state.handoffs.length }} 份已签发交接凭证</p>
-        <RouterLink class="app-link" to="/handoff">查看{{ meta.modules[3] }}</RouterLink>
+      <section class="panel">
+        <h2>底图与当前进度</h2>
+        <p>每格标签表示当前流程阶段；虚线描边为红白待定，完工贴的改动会落到实际珠色上。</p>
+        <BeadGrid :preview="preview" show-final />
+        <p class="muted" style="margin-top:12px">已完工贴 {{ done }} 张；整排无待定且关联贴全完工时自动装盒。</p>
       </section>
+
+      <div class="ledger">
+        <section class="panel">
+          <h2>今日流程</h2>
+          <ol class="inline-list">
+            <li v-for="step in meta.playbook" :key="step">{{ step }}</li>
+          </ol>
+          <div class="actions action-row">
+            <RouterLink class="app-link" to="/merge">去{{ meta.modules[1] }} →</RouterLink>
+            <RouterLink class="app-link" to="/tickets">{{ meta.modules[2] }}</RouterLink>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>操作流水</h2>
+          <ul v-if="audit.length" class="audit-list" style="padding-left:0;list-style:none">
+            <li v-for="entry in audit" :key="entry.id">
+              <time>{{ rowTime(entry.at) }}</time>{{ entry.event }}
+            </li>
+          </ul>
+          <p v-else class="empty">还没有操作，先去合并离线改样。</p>
+        </section>
+      </div>
     </div>
   </main>
 </template>
